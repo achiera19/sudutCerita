@@ -2,24 +2,75 @@
 
 namespace App\Models;
 
-// use Illuminate\Contracts\Auth\MustVerifyEmail;
-
-use Illuminate\Database\Eloquent\Attributes\Fillable;
-use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 
-#[Fillable(['name', 'email', 'password', 'role', 'nis', 'kelas', 'rayon'])]
-#[Hidden(['password', 'remember_token'])]
 class User extends Authenticatable
 {
-    /** @use HasFactory<UserFactory> */
     use HasFactory, Notifiable;
+
+    /**
+     * @var list<string>
+     */
+    protected $fillable = [
+        'name',
+        'identifier',
+        'email',
+        'password',
+        'role',
+        'registration_token_id',
+        'avatar',
+        'status',
+        'approved_by',
+        'rejection_reason',
+    ];
+
+    /**
+     * @var list<string>
+     */
+    protected $hidden = [
+        'password',
+    ];
+
+    /**
+     * @return array<string, string>
+     */
+    protected function casts(): array
+    {
+        return [
+            'password' => 'hashed',
+        ];
+    }
+
+    // ── Role Helpers ──
 
     public function isAdmin(): bool
     {
         return $this->role === 'admin';
+    }
+
+    public function isStudent(): bool
+    {
+        return $this->role === 'student';
+    }
+
+    public function isTeacher(): bool
+    {
+        return in_array($this->role, ['teacher', 'rayon']);
+    }
+
+    public function isRayon(): bool
+    {
+        return $this->role === 'rayon';
+    }
+
+    public function isTeacherGeneral(): bool
+    {
+        return $this->role === 'teacher';
     }
 
     public function isCounselor(): bool
@@ -27,41 +78,60 @@ class User extends Authenticatable
         return $this->role === 'counselor';
     }
 
-    public function isUser(): bool
+    public function isActive(): bool
     {
-        return $this->role === 'user';
+        return $this->status === 'active';
     }
 
-    /**
-     * Get the attributes that should be cast.
-     *
-     * @return array<string, string>
-     */
-    public function counselorProfile()
+    public function isPending(): bool
     {
-        return $this->hasOne(CounselorProfile::class);
+        return $this->status === 'pending';
     }
 
-    public function complaints()
+    // ── Relationships ──
+
+    public function student(): HasOne
     {
-        return $this->hasMany(Complaint::class);
+        return $this->hasOne(Student::class);
     }
 
-    public function messagesSent()
+    public function teacher(): HasOne
     {
-        return $this->hasMany(Message::class, 'sender_id');
+        return $this->hasOne(Teacher::class);
     }
 
-    public function messagesReceived()
+    public function counselor(): HasOne
     {
-        return $this->hasMany(Message::class, 'receiver_id');
+        return $this->hasOne(Counselor::class);
     }
 
-    protected function casts(): array
+    public function registrationToken(): BelongsTo
     {
-        return [
-            'email_verified_at' => 'datetime',
-            'password' => 'hashed',
-        ];
+        return $this->belongsTo(RegistrationToken::class);
+    }
+
+    public function approvedByUser(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'approved_by');
+    }
+
+    public function approvedUsers(): HasMany
+    {
+        return $this->hasMany(User::class, 'approved_by');
+    }
+
+    public function storyResponses(): HasMany
+    {
+        return $this->hasMany(StoryResponse::class, 'sender_id');
+    }
+
+    public function createdTokens(): HasMany
+    {
+        return $this->hasMany(RegistrationToken::class, 'created_by');
+    }
+
+    public function updatedSettings(): HasMany
+    {
+        return $this->hasMany(Setting::class, 'updated_by');
     }
 }

@@ -25,30 +25,21 @@ class UserFactory extends Factory
     {
         return [
             'name' => fake()->name(),
+            'identifier' => fake()->unique()->numerify('ID######'),
             'email' => fake()->unique()->safeEmail(),
             'password' => static::$password ??= Hash::make('password'),
-            'role' => 'user',
-            'nis' => fake()->numerify('########'),
-            'kelas' => fake()->randomElement([
-                'X RPL 1', 'X RPL 2', 'X TKJ 1', 'X TKJ 2',
-                'XI RPL 1', 'XI RPL 2', 'XI TKJ 1', 'XI TKJ 2',
-                'XII RPL 1', 'XII RPL 2', 'XII TKJ 1', 'XII TKJ 2',
-            ]),
-            'rayon' => fake()->randomElement([
-                'Ciawi 1', 'Ciawi 2', 'Ciawi 3',
-                'Caringin 1', 'Caringin 2',
-                'Cisarua 1', 'Cisarua 2',
-            ]),
+            'role' => 'student',
+            'status' => 'active',
         ];
     }
 
     /**
-     * State for user role (default, explicit).
+     * State for student role.
      */
-    public function user(): static
+    public function student(): static
     {
         return $this->state(fn (array $attributes) => [
-            'role' => 'user',
+            'role' => 'student',
         ]);
     }
 
@@ -59,9 +50,6 @@ class UserFactory extends Factory
     {
         return $this->state(fn (array $attributes) => [
             'role' => 'admin',
-            'nis' => null,
-            'kelas' => null,
-            'rayon' => null,
         ]);
     }
 
@@ -72,9 +60,26 @@ class UserFactory extends Factory
     {
         return $this->state(fn (array $attributes) => [
             'role' => 'counselor',
-            'nis' => null,
-            'kelas' => null,
-            'rayon' => null,
+        ]);
+    }
+
+    /**
+     * State for rayon role.
+     */
+    public function rayon(): static
+    {
+        return $this->state(fn (array $attributes) => [
+            'role' => 'rayon',
+        ]);
+    }
+
+    /**
+     * State for teacher role.
+     */
+    public function teacher(): static
+    {
+        return $this->state(fn (array $attributes) => [
+            'role' => 'teacher',
         ]);
     }
 }

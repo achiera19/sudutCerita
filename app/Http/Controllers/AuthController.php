@@ -2,49 +2,73 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\User;
+use App\Models\Major;
+use App\Models\Rayon;
+use App\Services\RegistrationService;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\Hash;
+use Illuminate\View\View;
 
 class AuthController extends Controller
 {
-    public function showLogin()
+    public function __construct(
+        private RegistrationService $registrationService,
+    ) {}
+
+    public function showLogin(): View|RedirectResponse
     {
         if (Auth::check()) {
-            return match (Auth::user()->role) {
-                'admin' => redirect()->route('admin.dashboard'),
-                'counselor' => redirect()->route('counselor.dashboard'),
-                default => redirect()->route('user.dashboard'),
-            };
+            return $this->redirectByRole(Auth::user());
         }
 
         return view('auth.login');
     }
 
-    public function login(Request $request)
+    public function login(Request $request): RedirectResponse
     {
-        $credentials = $request->validate([
-            'email' => ['required', 'string', 'email'],
+        $request->validate([
+            'identifier' => ['required', 'string'],
             'password' => ['required', 'string'],
         ]);
 
-        if (! Auth::attempt($credentials)) {
-            return back()->withErrors([
-                'email' => 'Email atau kata sandi yang Anda masukkan salah.',
-            ])->onlyInput('email');
+        $identifier = $request->input('identifier');
+        $remember = $request->boolean('remember');
+
+        // Try identifier field, then email field
+        $credentialSets = [
+            ['identifier' => $identifier, 'password' => $request->input('password')],
+            ['email' => $identifier, 'password' => $request->input('password')],
+        ];
+
+        foreach ($credentialSets as $credentials) {
+            if (Auth::attempt($credentials, $remember)) {
+                $user = Auth::user();
+
+                if (! $user->isActive()) {
+                    Auth::logout();
+
+                    $message = match ($user->status) {
+                        'pending' => 'Akun Anda masih menunggu persetujuan admin.',
+                        'rejected' => 'Akun Anda ditolak. Alasan: '.($user->rejection_reason ?? '-'),
+                        default => 'Akun Anda tidak aktif.',
+                    };
+
+                    return back()->withErrors(['identifier' => $message])->onlyInput('identifier');
+                }
+
+                $request->session()->regenerate();
+
+                return $this->redirectByRole($user);
+            }
         }
 
-        $request->session()->regenerate();
-
-        return match (Auth::user()->role) {
-            'admin' => redirect()->route('admin.dashboard'),
-            'counselor' => redirect()->route('counselor.dashboard'),
-            default => redirect()->route('user.dashboard'),
-        };
+        return back()->withErrors([
+            'identifier' => 'Email / NIS / NIP atau kata sandi yang Anda masukkan salah.',
+        ])->onlyInput('identifier');
     }
 
-    public function logout(Request $request)
+    public function logout(Request $request): RedirectResponse
     {
         Auth::logout();
 
@@ -54,49 +78,145 @@ class AuthController extends Controller
         return redirect()->route('login')->with('status', 'Anda telah berhasil keluar dari akun.');
     }
 
-    public function showRegister()
+    public function showRegister(): View|RedirectResponse
     {
         if (Auth::check()) {
-            return match (Auth::user()->role) {
-                'admin' => redirect()->route('admin.dashboard'),
-                'counselor' => redirect()->route('counselor.dashboard'),
-                default => redirect()->route('user.dashboard'),
-            };
+            return $this->redirectByRole(Auth::user());
         }
 
-        return view('auth.register');
+        $majors = Major::orderBy('name')->get();
+        $rayons = Rayon::orderBy('name')->get();
+
+        return view('auth.register', compact('majors', 'rayons'));
     }
 
-    public function register(Request $request)
+    public function register(Request $request): RedirectResponse
     {
+        $hasRayons = Rayon::exists();
+
         $data = $request->validate([
-            'name' => ['required', 'string', 'max:255'],
+            'name' => ['required', 'string', 'max:100'],
+            'nis' => ['required', 'string', 'max:30', 'unique:students,nis'],
             'email' => [
-                'required', 'string', 'email', 'max:255', 'unique:users,email',
-                function (string $attribute, mixed $value, \Closure $fail) {
-                    $domain = strtolower(substr(strrchr($value, '@'), 1));
-                    $allowedDomains = ['gmail.com', 'yahoo.com', 'yahoo.co.id', 'outlook.com', 'hotmail.com', 'icloud.com'];
-                    $allowedSuffixes = ['.sch.id', '.ac.id', '.go.id'];
-
-                    $isAllowed = in_array($domain, $allowedDomains)
-                        || collect($allowedSuffixes)->contains(fn (string $suffix) => str_ends_with($domain, $suffix));
-
-                    if (! $isAllowed) {
-                        $fail('Gunakan email resmi (Gmail, Yahoo, Outlook) atau email sekolah (.sch.id).');
-                    }
-                },
+                'nullable', 'string', 'email', 'max:100', 'unique:users,email',
             ],
             'password' => ['required', 'string', 'min:8', 'confirmed'],
+            'grade_level' => ['required', 'string', 'max:20'],
+            'major_id' => ['nullable', 'exists:majors,id'],
+            'rayon_id' => $hasRayons ? ['required', 'exists:rayons,id'] : ['nullable'],
             'terms' => ['accepted'],
         ]);
 
-        User::create([
-            'name' => $data['name'],
-            'email' => $data['email'],
-            'password' => Hash::make($data['password']),
-            'role' => 'user',
+        // Identifier = NIS (used for login)
+        $data['identifier'] = $data['nis'];
+
+        $this->registrationService->registerStudent($data);
+
+        return redirect()->route('login')->with('status', 'Akun berhasil dibuat! Silakan masuk dengan NIS dan kata sandi Anda.');
+    }
+
+    public function showTeacherRegister(): View|RedirectResponse
+    {
+        if (Auth::check()) {
+            return $this->redirectByRole(Auth::user());
+        }
+
+        $rayons = Rayon::orderBy('name')->get();
+
+        return view('auth.register-teacher', compact('rayons'));
+    }
+
+    public function registerTeacher(Request $request): RedirectResponse
+    {
+        $role = $request->input('role');
+
+        $rules = [
+            'role' => ['required', 'in:rayon,counselor,teacher'],
+            'name' => ['required', 'string', 'max:100'],
+            'nip' => ['required', 'string', 'max:30'],
+            'email' => ['nullable', 'string', 'email', 'max:100', 'unique:users,email'],
+            'password' => ['required', 'string', 'min:8', 'confirmed'],
+            'phone' => ['nullable', 'string', 'max:20'],
+            'terms' => ['accepted'],
+        ];
+
+        if ($role === 'teacher') {
+            $rules['token'] = ['required', 'string'];
+            $rules['nip'] = ['required', 'string', 'max:30', 'unique:teachers,nip'];
+            $rules['subject'] = ['nullable', 'string', 'max:100'];
+            $rules['position'] = ['nullable', 'string', 'max:100'];
+        } elseif ($role === 'rayon') {
+            $rules['token'] = ['required', 'string'];
+            $rules['nip'] = ['required', 'string', 'max:30', 'unique:teachers,nip'];
+            $rules['subject'] = ['nullable', 'string', 'max:100'];
+            $rules['position'] = ['nullable', 'string', 'max:100'];
+            $rules['rayon_id'] = ['required', 'exists:rayons,id'];
+        } else {
+            // counselor
+            $rules['token'] = ['required', 'string'];
+            $rules['nip'] = ['required', 'string', 'max:30', 'unique:counselors,nip'];
+        }
+
+        $data = $request->validate($rules);
+
+        // Identifier = NIP for teachers/counselors
+        $data['identifier'] = $data['nip'];
+
+        if ($role === 'teacher') {
+            $this->registrationService->registerGeneralTeacher($data);
+        } elseif ($role === 'rayon') {
+            $this->registrationService->registerRayonTeacher($data);
+        } else {
+            $this->registrationService->registerCounselor($data);
+        }
+
+        $statusMsg = $role === 'teacher'
+            ? 'Pendaftaran Guru Umum berhasil! Akun Anda berstatus menunggu persetujuan Admin.'
+            : 'Pendaftaran berhasil dikirim! Akun Anda berstatus menunggu persetujuan Admin.';
+
+        return redirect()->route('login')->with('status', $statusMsg);
+    }
+
+    public function showProfile(): View
+    {
+        $user = Auth::user()->load(['student.major', 'student.rayon', 'teacher.rayons', 'counselor']);
+
+        return view('profile.show', compact('user'));
+    }
+
+    public function updateProfile(Request $request): RedirectResponse
+    {
+        $user = Auth::user();
+
+        $validated = $request->validate([
+            'name' => ['required', 'string', 'max:100'],
+            'email' => ['nullable', 'string', 'email', 'max:100', 'unique:users,email,'.$user->id],
+            'phone' => ['nullable', 'string', 'max:20'],
         ]);
 
-        return redirect()->route('login')->with('status', 'Akun berhasil dibuat! Silakan masuk dengan email dan kata sandi Anda.');
+        $user->update([
+            'name' => $validated['name'],
+            'email' => $validated['email'] ?? null,
+        ]);
+
+        if ($user->isStudent() && $user->student) {
+            $user->student->update(['phone' => $validated['phone'] ?? null]);
+        } elseif (($user->isRayon() || $user->isTeacher()) && $user->teacher) {
+            $user->teacher->update(['phone' => $validated['phone'] ?? null]);
+        } elseif ($user->isCounselor() && $user->counselor) {
+            $user->counselor->update(['phone' => $validated['phone'] ?? null]);
+        }
+
+        return back()->with('status', 'Profil berhasil diperbarui.');
+    }
+
+    private function redirectByRole($user): RedirectResponse
+    {
+        return match ($user->role) {
+            'admin' => redirect()->route('admin.dashboard'),
+            'counselor' => redirect()->route('counselor.dashboard'),
+            'rayon', 'teacher', 'teacher_general' => redirect()->route('teacher.dashboard'),
+            default => redirect()->route('student.dashboard'),
+        };
     }
 }

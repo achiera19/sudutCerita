@@ -22,7 +22,8 @@ return Application::configure(basePath: dirname(__DIR__))
             users: fn (Request $request) => match ($request->user()?->role) {
                 'admin' => route('admin.dashboard'),
                 'counselor' => route('counselor.dashboard'),
-                default => route('user.dashboard'),
+                'rayon', 'teacher', 'teacher_general' => route('teacher.dashboard'),
+                default => route('student.dashboard'),
             }
         );
     })

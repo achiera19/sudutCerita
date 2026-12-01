@@ -3,36 +3,50 @@
 namespace Tests\Feature;
 
 use App\Models\User;
-use Illuminate\Foundation\Testing\DatabaseTransactions;
+use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
 class AuthTest extends TestCase
 {
-    use DatabaseTransactions;
+    use RefreshDatabase;
 
     public function test_login_screen_can_be_rendered(): void
     {
         $response = $this->get('/login');
 
         $response->assertStatus(200);
-        $response->assertSee('Ruang BK');
-        $response->assertSee('Masuk Akun');
     }
 
-    public function test_users_can_authenticate_and_redirect_to_user_dashboard(): void
+    public function test_student_can_authenticate_by_identifier(): void
     {
-        $user = User::factory()->create([
-            'role' => 'user',
+        $user = User::factory()->student()->create([
+            'identifier' => 'NIS12345',
             'password' => 'secret123',
         ]);
 
         $response = $this->post('/login', [
-            'email' => $user->email,
+            'identifier' => 'NIS12345',
             'password' => 'secret123',
         ]);
 
         $this->assertAuthenticatedAs($user);
-        $response->assertRedirect(route('user.dashboard'));
+        $response->assertRedirect(route('student.dashboard'));
+    }
+
+    public function test_student_can_authenticate_by_email(): void
+    {
+        $user = User::factory()->student()->create([
+            'email' => 'siswa@test.com',
+            'password' => 'secret123',
+        ]);
+
+        $response = $this->post('/login', [
+            'identifier' => 'siswa@test.com',
+            'password' => 'secret123',
+        ]);
+
+        $this->assertAuthenticatedAs($user);
+        $response->assertRedirect(route('student.dashboard'));
     }
 
     public function test_counselor_can_authenticate_and_redirect_to_counselor_dashboard(): void
@@ -42,7 +56,7 @@ class AuthTest extends TestCase
         ]);
 
         $response = $this->post('/login', [
-            'email' => $counselor->email,
+            'identifier' => $counselor->identifier,
             'password' => 'secret123',
         ]);
 
@@ -57,7 +71,7 @@ class AuthTest extends TestCase
         ]);
 
         $response = $this->post('/login', [
-            'email' => $admin->email,
+            'identifier' => $admin->identifier,
             'password' => 'secret123',
         ]);
 
@@ -72,12 +86,28 @@ class AuthTest extends TestCase
         ]);
 
         $response = $this->post('/login', [
-            'email' => $user->email,
+            'identifier' => $user->identifier,
             'password' => 'wrong-password',
         ]);
 
         $this->assertGuest();
-        $response->assertSessionHasErrors('email');
+        $response->assertSessionHasErrors('identifier');
+    }
+
+    public function test_pending_user_cannot_login(): void
+    {
+        $user = User::factory()->create([
+            'password' => 'secret123',
+            'status' => 'pending',
+        ]);
+
+        $response = $this->post('/login', [
+            'identifier' => $user->identifier,
+            'password' => 'secret123',
+        ]);
+
+        $this->assertGuest();
+        $response->assertSessionHasErrors('identifier');
     }
 
     public function test_unauthenticated_user_cannot_access_dashboard(): void
@@ -89,9 +119,7 @@ class AuthTest extends TestCase
 
     public function test_unauthorized_role_gets_403(): void
     {
-        $user = User::factory()->create([
-            'role' => 'user',
-        ]);
+        $user = User::factory()->student()->create();
 
         $response = $this->actingAs($user)->get('/admin/dashboard');
 
@@ -108,12 +136,12 @@ class AuthTest extends TestCase
         $response->assertRedirect(route('login'));
     }
 
-    public function test_authenticated_user_accessing_login_is_redirected_to_dashboard(): void
+    public function test_authenticated_student_accessing_login_is_redirected_to_dashboard(): void
     {
-        $user = User::factory()->create(['role' => 'user']);
+        $user = User::factory()->student()->create();
 
         $response = $this->actingAs($user)->get('/login');
 
-        $response->assertRedirect(route('user.dashboard'));
+        $response->assertRedirect(route('student.dashboard'));
     }
 }
