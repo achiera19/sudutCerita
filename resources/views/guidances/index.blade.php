@@ -16,80 +16,86 @@
     @endif
 </div>
 
-<form method="GET" action="{{ route('guidances.index') }}" class="bg-[#FAF6EE] border border-[#E5D3AF] rounded-2xl p-4 grid sm:grid-cols-4 gap-3">
-    <input type="text" name="search" value="{{ request('search') }}" placeholder="Cari siswa atau ringkasan..."
-           class="px-3.5 py-2 rounded-xl bg-white border border-[#E5D3AF] text-sm">
-    <select name="record_type" class="px-3.5 py-2 rounded-xl bg-white border border-[#E5D3AF] text-sm">
+<div class="bg-[#FAF6EE] border border-[#E5D3AF] rounded-2xl p-4 grid sm:grid-cols-3 gap-3">
+    <select id="filter-type" class="px-3.5 py-2 rounded-xl bg-white border border-[#E5D3AF] text-sm">
         <option value="">Semua Tipe</option>
-        <option value="rayon_guidance" @selected(request('record_type') === 'rayon_guidance')>Bimbingan Rayon</option>
-        <option value="student_report" @selected(request('record_type') === 'student_report')>Laporan Murid</option>
+        <option value="rayon_guidance">Bimbingan Rayon</option>
+        <option value="student_report">Laporan Murid</option>
     </select>
-    <select name="status" class="px-3.5 py-2 rounded-xl bg-white border border-[#E5D3AF] text-sm">
+    <select id="filter-status" class="px-3.5 py-2 rounded-xl bg-white border border-[#E5D3AF] text-sm">
         <option value="">Semua Status</option>
         @foreach (['pending', 'in_review', 'in_progress', 'completed', 'closed'] as $st)
-            <option value="{{ $st }}" @selected(request('status') === $st)>{{ strtoupper(str_replace('_', ' ', $st)) }}</option>
+            <option value="{{ $st }}">{{ strtoupper(str_replace('_', ' ', $st)) }}</option>
         @endforeach
     </select>
-    <div class="flex gap-2">
-        <button type="submit" class="flex-1 px-4 py-2 rounded-xl bg-[#790D16] text-white text-xs font-semibold cursor-pointer">Filter</button>
-        <a href="{{ route('guidances.index') }}" class="px-4 py-2 rounded-xl border border-[#E5D3AF] text-xs font-semibold flex items-center">Reset</a>
+    <div>
+        <button type="button" id="btn-reset-filter" class="px-4 py-2 rounded-xl border border-[#E5D3AF] text-xs font-semibold hover:bg-[#E5D3AF]/40 transition cursor-pointer">Reset Filter</button>
     </div>
-</form>
+</div>
 
 <div class="bg-[#FAF6EE] border border-[#E5D3AF] rounded-3xl p-6">
-    @if ($guidances->isEmpty())
-        <div class="py-12 text-center bg-[#E5D3AF]/30 rounded-2xl border border-dashed border-[#E5D3AF]">
-            <p class="text-sm font-semibold text-[#2A1E1B]">Belum ada data bimbingan rayon.</p>
-        </div>
-    @else
-        <div class="overflow-x-auto">
-            <table class="w-full text-sm text-left">
-                <thead class="text-xs uppercase text-[#6F635B] border-b border-[#E5D3AF]">
-                    <tr>
-                        <th class="pb-3 font-semibold">Siswa</th>
-                        <th class="pb-3 font-semibold">Guru</th>
-                        <th class="pb-3 font-semibold">Tipe</th>
-                        <th class="pb-3 font-semibold">Ringkasan</th>
-                        <th class="pb-3 font-semibold">Status</th>
-                        @if (auth()->user()->isCounselor())
-                            <th class="pb-3 text-right font-semibold">Tindak Lanjut BK</th>
-                        @endif
-                    </tr>
-                </thead>
-                <tbody class="divide-y divide-[#E5D3AF]/60">
-                    @foreach ($guidances as $g)
-                        <tr>
-                            <td class="py-3.5 text-xs font-semibold text-[#2A1E1B]">
-                                {{ $g->student?->user?->name ?? '-' }}
-                                <span class="block text-[#6F635B] font-normal">{{ $g->student?->rayon?->name ?? '' }}</span>
-                            </td>
-                            <td class="py-3.5 text-xs text-[#6F635B]">{{ $g->teacher?->user?->name ?? '-' }}</td>
-                            <td class="py-3.5 text-xs text-[#6F635B]">{{ $g->record_type }}</td>
-                            <td class="py-3.5 text-xs text-[#2A1E1B] max-w-xs">{{ $g->summary }}</td>
-                            <td class="py-3.5">
-                                <span class="px-2.5 py-1 rounded-full text-xs font-semibold bg-[#AEC4D4]/50">
-                                    {{ strtoupper(str_replace('_', ' ', $g->status)) }}
-                                </span>
-                            </td>
-                            @if (auth()->user()->isCounselor())
-                                <td class="py-3.5 text-right">
-                                    <form method="POST" action="{{ route('guidances.update', $g) }}" class="inline-flex gap-1.5">
-                                        @csrf @method('PATCH')
-                                        <select name="status" class="px-2 py-1 rounded-lg bg-white border border-[#E5D3AF] text-xs">
-                                            @foreach (['pending', 'in_review', 'in_progress', 'completed', 'closed'] as $st)
-                                                <option value="{{ $st }}" @selected($g->status === $st)>{{ ucfirst($st) }}</option>
-                                            @endforeach
-                                        </select>
-                                        <button type="submit" class="px-2.5 py-1 rounded-lg bg-[#790D16] text-white text-xs font-semibold cursor-pointer">Simpan</button>
-                                    </form>
-                                </td>
-                            @endif
-                        </tr>
-                    @endforeach
-                </tbody>
-            </table>
-        </div>
-        <div class="mt-5">{{ $guidances->links() }}</div>
-    @endif
+    <div class="overflow-x-auto">
+        <table id="guidances-table" class="w-full text-sm text-left">
+            <thead>
+                <tr>
+                    <th>Siswa</th>
+                    <th>Guru</th>
+                    <th>Tipe</th>
+                    <th>Ringkasan</th>
+                    <th>Status</th>
+                    @if (auth()->user()->isCounselor())
+                        <th class="text-right">Tindak Lanjut BK</th>
+                    @endif
+                </tr>
+            </thead>
+        </table>
+    </div>
 </div>
 @endsection
+
+@push('scripts')
+<script>
+$(function () {
+    const isCounselor = @json(auth()->user()->isCounselor());
+    const columns = [
+        { data: 'student_info', name: 'student_info' },
+        { data: 'teacher_name', name: 'teacher_name' },
+        { data: 'record_type_label', name: 'record_type', orderable: false, searchable: false },
+        { data: 'summary_text', name: 'summary_text' },
+        { data: 'status_badge', name: 'status', orderable: false, searchable: false },
+    ];
+    if (isCounselor) {
+        columns.push({ data: 'action', name: 'action', orderable: false, searchable: false, className: 'text-right' });
+    }
+
+    const table = $('#guidances-table').DataTable({
+        processing: true,
+        serverSide: true,
+        ajax: {
+            url: @json(route('guidances.index')),
+            data: function (d) {
+                d.record_type = $('#filter-type').val();
+                d.status = $('#filter-status').val();
+            }
+        },
+        columns: columns,
+        language: {
+            search: 'Cari:',
+            lengthMenu: 'Tampilkan _MENU_',
+            info: 'Menampilkan _START_–_END_ dari _TOTAL_ data',
+            infoEmpty: 'Belum ada data bimbingan rayon',
+            emptyTable: 'Belum ada data bimbingan rayon',
+            zeroRecords: 'Tidak ada data yang cocok',
+            paginate: { previous: '‹', next: '›' }
+        }
+    });
+
+    $('#filter-type, #filter-status').on('change', () => table.ajax.reload());
+    $('#btn-reset-filter').on('click', () => {
+        $('#filter-type').val('');
+        $('#filter-status').val('');
+        table.ajax.reload();
+    });
+});
+</script>
+@endpush

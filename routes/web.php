@@ -7,7 +7,7 @@ use App\Http\Controllers\GuidanceController;
 use App\Http\Controllers\StoryController;
 use Illuminate\Support\Facades\Route;
 
-// Halaman utama: Landing Page SudutCerita
+// Halaman utama: Landing Page SudutCerita (otomatis redirect ke dashboard jika sudah login)
 Route::get('/', function () {
     if (auth()->check()) {
         return match (auth()->user()->role) {
@@ -21,7 +21,7 @@ Route::get('/', function () {
     return view('home');
 })->name('home');
 
-// Guest Routes
+// Route Guest (hanya untuk user yang belum login: Login, Register Siswa, Register Guru/BK)
 Route::middleware('guest')->group(function () {
     Route::get('/login', [AuthController::class, 'showLogin'])->name('login');
     Route::post('/login', [AuthController::class, 'login'])->name('login.process');
@@ -33,7 +33,7 @@ Route::middleware('guest')->group(function () {
     Route::post('/register/teacher', [AuthController::class, 'registerTeacher'])->name('register.teacher.process');
 });
 
-// Authenticated Routes
+// Route Terautentikasi (wajib login; tiap fitur dibatasi oleh middleware role)
 Route::middleware('auth')->group(function () {
     Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
 
@@ -85,8 +85,9 @@ Route::middleware('auth')->group(function () {
     // Counseling Schedules (Jadwal Konseling)
     Route::prefix('counseling')->name('counseling.')->group(function () {
         Route::get('/', [CounselingController::class, 'index'])->name('index');
+        Route::get('/calendar-slots', [CounselingController::class, 'calendarSlots'])->name('calendar-slots');
         Route::post('/', [CounselingController::class, 'store'])->middleware('role:student,counselor')->name('store');
-        Route::patch('/{schedule}/status', [CounselingController::class, 'updateStatus'])->middleware('role:counselor')->name('status');
+        Route::patch('/{schedule}/status', [CounselingController::class, 'updateStatus'])->middleware('role:student,counselor')->name('status');
         Route::get('/report/csv', [CounselingController::class, 'reportCsv'])->middleware('role:counselor,admin')->name('report.csv');
         Route::get('/report/print', [CounselingController::class, 'reportPrint'])->middleware('role:counselor,admin')->name('report.print');
     });

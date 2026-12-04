@@ -10,12 +10,18 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\View\View;
 
+/**
+ * Mengelola autentikasi (login, logout), registrasi siswa & guru/konselor, serta halaman profil.
+ */
 class AuthController extends Controller
 {
     public function __construct(
         private RegistrationService $registrationService,
     ) {}
 
+    /**
+     * Menampilkan halaman login (atau mengarahkan ke dashboard jika sudah login).
+     */
     public function showLogin(): View|RedirectResponse
     {
         if (Auth::check()) {
@@ -25,6 +31,9 @@ class AuthController extends Controller
         return view('auth.login');
     }
 
+    /**
+     * Memproses login menggunakan NIS, NIP (identifier), atau Email dan mengecek status aktif akun.
+     */
     public function login(Request $request): RedirectResponse
     {
         $request->validate([
@@ -68,6 +77,9 @@ class AuthController extends Controller
         ])->onlyInput('identifier');
     }
 
+    /**
+     * Mengeluarkan user dari sesi login dan mereset token sesi.
+     */
     public function logout(Request $request): RedirectResponse
     {
         Auth::logout();
@@ -78,6 +90,9 @@ class AuthController extends Controller
         return redirect()->route('login')->with('status', 'Anda telah berhasil keluar dari akun.');
     }
 
+    /**
+     * Menampilkan form pendaftaran siswa beserta daftar jurusan dan rayon.
+     */
     public function showRegister(): View|RedirectResponse
     {
         if (Auth::check()) {
@@ -90,13 +105,16 @@ class AuthController extends Controller
         return view('auth.register', compact('majors', 'rayons'));
     }
 
+    /**
+     * Memvalidasi dan menyimpan pendaftaran siswa baru (NIS otomatis menjadi identifier login).
+     */
     public function register(Request $request): RedirectResponse
     {
         $hasRayons = Rayon::exists();
 
         $data = $request->validate([
             'name' => ['required', 'string', 'max:100'],
-            'nis' => ['required', 'string', 'max:30', 'unique:students,nis'],
+            'nis' => ['required', 'string', 'max:30', 'unique:students,nis', 'unique:users,identifier'],
             'email' => [
                 'nullable', 'string', 'email', 'max:100', 'unique:users,email',
             ],
@@ -105,6 +123,8 @@ class AuthController extends Controller
             'major_id' => ['nullable', 'exists:majors,id'],
             'rayon_id' => $hasRayons ? ['required', 'exists:rayons,id'] : ['nullable'],
             'terms' => ['accepted'],
+        ], [
+            'nis.unique' => 'NIS ini sudah terdaftar pada akun lain. Gunakan NIS yang berbeda.',
         ]);
 
         // Identifier = NIS (used for login)
@@ -115,6 +135,9 @@ class AuthController extends Controller
         return redirect()->route('login')->with('status', 'Akun berhasil dibuat! Silakan masuk dengan NIS dan kata sandi Anda.');
     }
 
+    /**
+     * Menampilkan form pendaftaran Guru Rayon, Guru Umum, dan Konselor BK.
+     */
     public function showTeacherRegister(): View|RedirectResponse
     {
         if (Auth::check()) {
@@ -126,6 +149,9 @@ class AuthController extends Controller
         return view('auth.register-teacher', compact('rayons'));
     }
 
+    /**
+     * Memvalidasi token registrasi & data guru/konselor, lalu menyimpan akun dengan status pending.
+     */
     public function registerTeacher(Request $request): RedirectResponse
     {
         $role = $request->input('role');
@@ -142,22 +168,24 @@ class AuthController extends Controller
 
         if ($role === 'teacher') {
             $rules['token'] = ['required', 'string'];
-            $rules['nip'] = ['required', 'string', 'max:30', 'unique:teachers,nip'];
+            $rules['nip'] = ['required', 'string', 'max:30', 'unique:teachers,nip', 'unique:users,identifier'];
             $rules['subject'] = ['nullable', 'string', 'max:100'];
             $rules['position'] = ['nullable', 'string', 'max:100'];
         } elseif ($role === 'rayon') {
             $rules['token'] = ['required', 'string'];
-            $rules['nip'] = ['required', 'string', 'max:30', 'unique:teachers,nip'];
+            $rules['nip'] = ['required', 'string', 'max:30', 'unique:teachers,nip', 'unique:users,identifier'];
             $rules['subject'] = ['nullable', 'string', 'max:100'];
             $rules['position'] = ['nullable', 'string', 'max:100'];
             $rules['rayon_id'] = ['required', 'exists:rayons,id'];
         } else {
             // counselor
             $rules['token'] = ['required', 'string'];
-            $rules['nip'] = ['required', 'string', 'max:30', 'unique:counselors,nip'];
+            $rules['nip'] = ['required', 'string', 'max:30', 'unique:counselors,nip', 'unique:users,identifier'];
         }
 
-        $data = $request->validate($rules);
+        $data = $request->validate($rules, [
+            'nip.unique' => 'NIP ini sudah terdaftar pada akun lain. Gunakan NIP yang berbeda.',
+        ]);
 
         // Identifier = NIP for teachers/counselors
         $data['identifier'] = $data['nip'];
@@ -177,6 +205,9 @@ class AuthController extends Controller
         return redirect()->route('login')->with('status', $statusMsg);
     }
 
+    /**
+     * Menampilkan halaman profil pengguna yang sedang login.
+     */
     public function showProfile(): View
     {
         $user = Auth::user()->load(['student.major', 'student.rayon', 'teacher.rayons', 'counselor']);
@@ -184,6 +215,9 @@ class AuthController extends Controller
         return view('profile.show', compact('user'));
     }
 
+    /**
+     * Memperbarui nama, email, dan nomor telepon pada profil pengguna.
+     */
     public function updateProfile(Request $request): RedirectResponse
     {
         $user = Auth::user();

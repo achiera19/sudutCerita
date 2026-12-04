@@ -16,6 +16,88 @@
     --color-muted: #6F635B;
 }
 
+/* Yajra DataTables SudutCerita Theme */
+.dataTables_wrapper {
+    font-size: 0.875rem;
+    color: #2A1E1B;
+}
+
+.dataTables_wrapper .dataTables_length,
+.dataTables_wrapper .dataTables_filter {
+    margin-bottom: 1rem;
+    font-size: 0.75rem;
+    color: #6F635B;
+}
+
+.dataTables_wrapper .dataTables_filter input,
+.dataTables_wrapper .dataTables_length select {
+    background-color: #ffffff;
+    border: 1px solid #E5D3AF;
+    border-radius: 0.75rem;
+    padding: 0.4rem 0.75rem;
+    font-size: 0.75rem;
+    color: #2A1E1B;
+    margin-left: 0.4rem;
+    outline: none;
+}
+
+.dataTables_wrapper .dataTables_filter input:focus,
+.dataTables_wrapper .dataTables_length select:focus {
+    border-color: #790D16;
+    box-shadow: 0 0 0 2px rgba(121, 13, 22, 0.15);
+}
+
+table.dataTable thead th {
+    border-bottom: 1px solid #E5D3AF !important;
+    font-size: 0.75rem;
+    text-transform: uppercase;
+    color: #6F635B;
+    font-weight: 600;
+    padding: 0.75rem 0.75rem !important;
+}
+
+table.dataTable tbody td {
+    border-bottom: 1px solid rgba(229, 211, 175, 0.6) !important;
+    padding: 0.85rem 0.75rem !important;
+    vertical-align: middle;
+}
+
+table.dataTable.no-footer {
+    border-bottom: 1px solid #E5D3AF !important;
+}
+
+.dataTables_wrapper .dataTables_info {
+    font-size: 0.75rem;
+    color: #6F635B;
+    padding-top: 1rem;
+}
+
+.dataTables_wrapper .dataTables_paginate {
+    padding-top: 0.85rem;
+    font-size: 0.75rem;
+}
+
+.dataTables_wrapper .dataTables_paginate .paginate_button {
+    border-radius: 9999px !important;
+    padding: 0.3rem 0.75rem !important;
+    margin: 0 0.15rem;
+    border: 1px solid transparent !important;
+    color: #790D16 !important;
+}
+
+.dataTables_wrapper .dataTables_paginate .paginate_button.current,
+.dataTables_wrapper .dataTables_paginate .paginate_button.current:hover {
+    background: #790D16 !important;
+    color: #ffffff !important;
+    border-color: #790D16 !important;
+}
+
+.dataTables_wrapper .dataTables_paginate .paginate_button:hover:not(.disabled):not(.current) {
+    background: rgba(229, 211, 175, 0.5) !important;
+    color: #790D16 !important;
+    border-color: #E5D3AF !important;
+}
+
 @media print {
     .no-print {
         display: none !important;

@@ -8,6 +8,7 @@
 
     <link rel="preconnect" href="https://fonts.bunny.net">
     <link href="https://fonts.bunny.net/css?family=instrument-sans:400,500,600,700" rel="stylesheet" />
+    <link rel="stylesheet" href="https://cdn.datatables.net/1.13.8/css/jquery.dataTables.min.css" />
 
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
@@ -96,6 +97,10 @@
                     <a href="{{ route('teacher.students') }}"
                        class="{{ $navClass(request()->routeIs('teacher.students')) }}">
                         <span>Siswa rayon</span>
+                    </a>
+                    <a href="{{ route('stories.index') }}"
+                       class="{{ $navClass(request()->routeIs('stories.*')) }}">
+                        <span>Cerita siswa</span>
                     </a>
                     <a href="{{ route('guidances.index') }}"
                        class="{{ $navClass(request()->routeIs('guidances.index')) }}">
@@ -203,5 +208,9 @@
         </main>
     </div>
 </div>
+
+<script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
+<script src="https://cdn.datatables.net/1.13.8/js/jquery.dataTables.min.js"></script>
+@stack('scripts')
 </body>
 </html>

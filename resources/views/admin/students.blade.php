@@ -9,69 +9,86 @@
     <p class="text-sm text-[#6F635B]">Data siswa terdaftar beserta kelas, jurusan, dan rayon.</p>
 </div>
 
-<form method="GET" action="{{ route('admin.students.index') }}" class="bg-[#FAF6EE] border border-[#E5D3AF] rounded-2xl p-4 grid sm:grid-cols-5 gap-3">
-    <input type="text" name="search" value="{{ request('search') }}" placeholder="Cari nama, NIS, email..."
-           class="px-3.5 py-2 rounded-xl bg-white border border-[#E5D3AF] text-sm">
-    <select name="grade_level" class="px-3.5 py-2 rounded-xl bg-white border border-[#E5D3AF] text-sm">
+<div class="bg-[#FAF6EE] border border-[#E5D3AF] rounded-2xl p-4 grid sm:grid-cols-4 gap-3">
+    <select id="filter-grade" class="px-3.5 py-2 rounded-xl bg-white border border-[#E5D3AF] text-sm">
         <option value="">Semua Kelas</option>
         @foreach (['10' => 'Kelas X', '11' => 'Kelas XI', '12' => 'Kelas XII'] as $val => $label)
-            <option value="{{ $val }}" @selected(request('grade_level') === $val)>{{ $label }}</option>
+            <option value="{{ $val }}">{{ $label }}</option>
         @endforeach
     </select>
-    <select name="major_id" class="px-3.5 py-2 rounded-xl bg-white border border-[#E5D3AF] text-sm">
+    <select id="filter-major" class="px-3.5 py-2 rounded-xl bg-white border border-[#E5D3AF] text-sm">
         <option value="">Semua Jurusan</option>
         @foreach ($majors as $m)
-            <option value="{{ $m->id }}" @selected(request('major_id') == $m->id)>{{ $m->code }}</option>
+            <option value="{{ $m->id }}">{{ $m->code }}</option>
         @endforeach
     </select>
-    <select name="rayon_id" class="px-3.5 py-2 rounded-xl bg-white border border-[#E5D3AF] text-sm">
+    <select id="filter-rayon" class="px-3.5 py-2 rounded-xl bg-white border border-[#E5D3AF] text-sm">
         <option value="">Semua Rayon</option>
         @foreach ($rayons as $r)
-            <option value="{{ $r->id }}" @selected(request('rayon_id') == $r->id)>{{ $r->name }}</option>
+            <option value="{{ $r->id }}">{{ $r->name }}</option>
         @endforeach
     </select>
-    <div class="flex gap-2">
-        <button type="submit" class="flex-1 px-4 py-2 rounded-xl bg-[#790D16] text-white text-xs font-semibold cursor-pointer">Filter</button>
-        <a href="{{ route('admin.students.index') }}" class="px-4 py-2 rounded-xl border border-[#E5D3AF] text-xs font-semibold flex items-center">Reset</a>
+    <div>
+        <button type="button" id="btn-reset-filter" class="px-4 py-2 rounded-xl border border-[#E5D3AF] text-xs font-semibold hover:bg-[#E5D3AF]/40 transition cursor-pointer">Reset Filter</button>
     </div>
-</form>
+</div>
 
 <div class="bg-[#FAF6EE] border border-[#E5D3AF] rounded-3xl p-6">
-    @if ($students->isEmpty())
-        <div class="py-12 text-center bg-[#E5D3AF]/30 rounded-2xl border border-dashed border-[#E5D3AF]">
-            <p class="text-sm font-semibold text-[#2A1E1B]">Belum ada data siswa.</p>
-        </div>
-    @else
-        <div class="overflow-x-auto">
-            <table class="w-full text-sm text-left">
-                <thead class="text-xs uppercase text-[#6F635B] border-b border-[#E5D3AF]">
-                    <tr>
-                        <th class="pb-3 font-semibold">Nama & Email</th>
-                        <th class="pb-3 font-semibold">NIS</th>
-                        <th class="pb-3 font-semibold">Kelas</th>
-                        <th class="pb-3 font-semibold">Jurusan</th>
-                        <th class="pb-3 font-semibold">Rayon</th>
-                        <th class="pb-3 font-semibold">Telepon</th>
-                    </tr>
-                </thead>
-                <tbody class="divide-y divide-[#E5D3AF]/60">
-                    @foreach ($students as $st)
-                        <tr>
-                            <td class="py-3.5">
-                                <p class="font-semibold text-[#2A1E1B]">{{ $st->user?->name ?? '-' }}</p>
-                                <p class="text-xs text-[#6F635B]">{{ $st->user?->email ?? '-' }}</p>
-                            </td>
-                            <td class="py-3.5 text-xs font-semibold text-[#2A1E1B]">{{ $st->nis }}</td>
-                            <td class="py-3.5 text-xs text-[#6F635B]">Kelas {{ $st->grade_level }}</td>
-                            <td class="py-3.5 text-xs text-[#6F635B]">{{ $st->major?->code ?? '-' }}</td>
-                            <td class="py-3.5 text-xs text-[#6F635B]">{{ $st->rayon?->name ?? '-' }}</td>
-                            <td class="py-3.5 text-xs text-[#6F635B]">{{ $st->phone ?? '-' }}</td>
-                        </tr>
-                    @endforeach
-                </tbody>
-            </table>
-        </div>
-        <div class="mt-5">{{ $students->links() }}</div>
-    @endif
+    <div class="overflow-x-auto">
+        <table id="admin-students-table" class="w-full text-sm text-left">
+            <thead>
+                <tr>
+                    <th>Nama & Email</th>
+                    <th>NIS</th>
+                    <th>Kelas</th>
+                    <th>Jurusan</th>
+                    <th>Rayon</th>
+                    <th>Telepon</th>
+                </tr>
+            </thead>
+        </table>
+    </div>
 </div>
 @endsection
+
+@push('scripts')
+<script>
+$(function () {
+    const table = $('#admin-students-table').DataTable({
+        processing: true,
+        serverSide: true,
+        ajax: {
+            url: @json(route('admin.students.index')),
+            data: function (d) {
+                d.grade_level = $('#filter-grade').val();
+                d.major_id = $('#filter-major').val();
+                d.rayon_id = $('#filter-rayon').val();
+            }
+        },
+        columns: [
+            { data: 'student_info', name: 'student_info' },
+            { data: 'nis', name: 'nis' },
+            { data: 'grade', name: 'grade_level' },
+            { data: 'major_code', name: 'major_code', orderable: false, searchable: false },
+            { data: 'rayon_name', name: 'rayon_name', orderable: false, searchable: false },
+            { data: 'phone_num', name: 'phone', orderable: false }
+        ],
+        language: {
+            search: 'Cari:',
+            lengthMenu: 'Tampilkan _MENU_',
+            info: 'Menampilkan _START_–_END_ dari _TOTAL_ siswa',
+            infoEmpty: 'Belum ada data siswa',
+            emptyTable: 'Belum ada data siswa',
+            zeroRecords: 'Tidak ada siswa yang cocok',
+            paginate: { previous: '‹', next: '›' }
+        }
+    });
+
+    $('#filter-grade, #filter-major, #filter-rayon').on('change', () => table.ajax.reload());
+    $('#btn-reset-filter').on('click', () => {
+        $('#filter-grade, #filter-major, #filter-rayon').val('');
+        table.ajax.reload();
+    });
+});
+</script>
+@endpush

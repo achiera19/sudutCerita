@@ -6,57 +6,68 @@
 @section('content')
 <div>
     <h1 class="text-2xl font-bold text-[#2A1E1B]">Manajemen Data Guru</h1>
-    <p class="text-sm text-[#6F635B]">Daftar Guru Rayon & Guru Mata Pelajaran.</p>
+    <p class="text-sm text-[#6F635B]">Daftar Guru Rayon & Guru Umum.</p>
 </div>
 
-<form method="GET" action="{{ route('admin.teachers.index') }}" class="bg-[#FAF6EE] border border-[#E5D3AF] rounded-2xl p-4 grid sm:grid-cols-3 gap-3">
-    <input type="text" name="search" value="{{ request('search') }}" placeholder="Cari nama, NIP, mapel..."
-           class="px-3.5 py-2 rounded-xl bg-white border border-[#E5D3AF] text-sm">
-    <select name="status" class="px-3.5 py-2 rounded-xl bg-white border border-[#E5D3AF] text-sm">
+<div class="bg-[#FAF6EE] border border-[#E5D3AF] rounded-2xl p-4 grid sm:grid-cols-2 gap-3 max-w-xl">
+    <select id="filter-status" class="px-3.5 py-2 rounded-xl bg-white border border-[#E5D3AF] text-sm">
         <option value="">Semua Status Akun</option>
         @foreach (['active', 'pending', 'rejected'] as $st)
-            <option value="{{ $st }}" @selected(request('status') === $st)>{{ ucfirst($st) }}</option>
+            <option value="{{ $st }}">{{ ucfirst($st) }}</option>
         @endforeach
     </select>
-    <div class="flex gap-2">
-        <button type="submit" class="flex-1 px-4 py-2 rounded-xl bg-[#790D16] text-white text-xs font-semibold cursor-pointer">Filter</button>
-        <a href="{{ route('admin.teachers.index') }}" class="px-4 py-2 rounded-xl border border-[#E5D3AF] text-xs font-semibold flex items-center">Reset</a>
+    <div>
+        <button type="button" id="btn-reset-filter" class="px-4 py-2 rounded-xl border border-[#E5D3AF] text-xs font-semibold hover:bg-[#E5D3AF]/40 transition cursor-pointer">Reset Filter</button>
     </div>
-</form>
+</div>
 
 <div class="bg-[#FAF6EE] border border-[#E5D3AF] rounded-3xl p-6">
-    @if ($teachers->isEmpty())
-        <div class="py-12 text-center bg-[#E5D3AF]/30 rounded-2xl border border-dashed border-[#E5D3AF]">
-            <p class="text-sm font-semibold text-[#2A1E1B]">Belum ada data guru.</p>
-        </div>
-    @else
-        <div class="overflow-x-auto">
-            <table class="w-full text-sm text-left">
-                <thead class="text-xs uppercase text-[#6F635B] border-b border-[#E5D3AF]">
-                    <tr>
-                        <th class="pb-3 font-semibold">Nama</th>
-                        <th class="pb-3 font-semibold">NIP</th>
-                        <th class="pb-3 font-semibold">Mapel / Jabatan</th>
-                        <th class="pb-3 font-semibold">Rayon Binaan</th>
-                        <th class="pb-3 font-semibold">Status Akun</th>
-                    </tr>
-                </thead>
-                <tbody class="divide-y divide-[#E5D3AF]/60">
-                    @foreach ($teachers as $t)
-                        <tr>
-                            <td class="py-3.5 font-semibold text-[#2A1E1B]">{{ $t->user?->name ?? '-' }}</td>
-                            <td class="py-3.5 text-xs text-[#6F635B]">{{ $t->nip }}</td>
-                            <td class="py-3.5 text-xs text-[#6F635B]">{{ $t->subject ?? '-' }} · {{ $t->position ?? '-' }}</td>
-                            <td class="py-3.5 text-xs text-[#2A1E1B]">{{ $t->rayons->pluck('name')->implode(', ') ?: '-' }}</td>
-                            <td class="py-3.5">
-                                <span class="px-2.5 py-1 rounded-full bg-[#AEC4D4]/50 text-xs font-semibold">{{ strtoupper($t->user?->status ?? '-') }}</span>
-                            </td>
-                        </tr>
-                    @endforeach
-                </tbody>
-            </table>
-        </div>
-        <div class="mt-5">{{ $teachers->links() }}</div>
-    @endif
+    <div class="overflow-x-auto">
+        <table id="admin-teachers-table" class="w-full text-sm text-left">
+            <thead>
+                <tr>
+                    <th>Nama</th>
+                    <th>NIP</th>
+                    <th>Mapel / Jabatan</th>
+                    <th>Rayon Binaan</th>
+                    <th>Status Akun</th>
+                </tr>
+            </thead>
+        </table>
+    </div>
 </div>
 @endsection
+
+@push('scripts')
+<script>
+$(function () {
+    const table = $('#admin-teachers-table').DataTable({
+        processing: true,
+        serverSide: true,
+        ajax: {
+            url: @json(route('admin.teachers.index')),
+            data: function (d) { d.status = $('#filter-status').val(); }
+        },
+        columns: [
+            { data: 'teacher_name', name: 'teacher_name' },
+            { data: 'nip', name: 'nip' },
+            { data: 'subject_position', name: 'subject', orderable: false },
+            { data: 'rayon_names', name: 'rayon_names', orderable: false, searchable: false },
+            { data: 'status_badge', name: 'status_badge', orderable: false, searchable: false }
+        ],
+        language: {
+            search: 'Cari:',
+            lengthMenu: 'Tampilkan _MENU_',
+            info: 'Menampilkan _START_–_END_ dari _TOTAL_ guru',
+            infoEmpty: 'Belum ada data guru',
+            emptyTable: 'Belum ada data guru',
+            zeroRecords: 'Tidak ada guru yang cocok',
+            paginate: { previous: '‹', next: '›' }
+        }
+    });
+
+    $('#filter-status').on('change', () => table.ajax.reload());
+    $('#btn-reset-filter').on('click', () => { $('#filter-status').val(''); table.ajax.reload(); });
+});
+</script>
+@endpush

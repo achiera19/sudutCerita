@@ -14,73 +14,75 @@
     </a>
 </div>
 
-<form method="GET" action="{{ route('follow-ups.index') }}" class="bg-[#FAF6EE] border border-[#E5D3AF] rounded-2xl p-4 grid sm:grid-cols-3 gap-3">
-    <input type="text" name="search" value="{{ request('search') }}" placeholder="Cari tindakan, catatan, atau judul cerita..."
-           class="px-3.5 py-2 rounded-xl bg-white border border-[#E5D3AF] text-sm">
-    <select name="status" class="px-3.5 py-2 rounded-xl bg-white border border-[#E5D3AF] text-sm">
+<div class="bg-[#FAF6EE] border border-[#E5D3AF] rounded-2xl p-4 grid sm:grid-cols-2 gap-3 max-w-xl">
+    <select id="filter-status" class="px-3.5 py-2 rounded-xl bg-white border border-[#E5D3AF] text-sm">
         <option value="">Semua Status</option>
         @foreach (['scheduled', 'completed', 'cancelled'] as $st)
-            <option value="{{ $st }}" @selected(request('status') === $st)>{{ ucfirst($st) }}</option>
+            <option value="{{ $st }}">{{ ucfirst($st) }}</option>
         @endforeach
     </select>
-    <div class="flex gap-2">
-        <button type="submit" class="flex-1 px-4 py-2 rounded-xl bg-[#790D16] text-white text-xs font-semibold cursor-pointer">Filter</button>
-        <a href="{{ route('follow-ups.index') }}" class="px-4 py-2 rounded-xl border border-[#E5D3AF] text-xs font-semibold flex items-center">Reset</a>
+    <div>
+        <button type="button" id="btn-reset-filter" class="px-4 py-2 rounded-xl border border-[#E5D3AF] text-xs font-semibold hover:bg-[#E5D3AF]/40 transition cursor-pointer">Reset Filter</button>
     </div>
-</form>
+</div>
 
 <div class="bg-[#FAF6EE] border border-[#E5D3AF] rounded-3xl p-6">
-    @if ($followUps->isEmpty())
-        <div class="py-12 text-center bg-[#E5D3AF]/30 rounded-2xl border border-dashed border-[#E5D3AF]">
-            <p class="text-sm font-semibold text-[#2A1E1B]">Belum ada riwayat tindak lanjut aduan.</p>
-        </div>
-    @else
-        <div class="overflow-x-auto">
-            <table class="w-full text-sm text-left">
-                <thead class="text-xs uppercase text-[#6F635B] border-b border-[#E5D3AF]">
-                    <tr>
-                        <th class="pb-3 font-semibold">Judul Aduan</th>
-                        <th class="pb-3 font-semibold">Konselor</th>
-                        <th class="pb-3 font-semibold">Tindakan</th>
-                        <th class="pb-3 font-semibold">Tanggal</th>
-                        <th class="pb-3 font-semibold">Status</th>
-                        @if (auth()->user()->isCounselor())
-                            <th class="pb-3 text-right font-semibold">Aksi</th>
-                        @endif
-                    </tr>
-                </thead>
-                <tbody class="divide-y divide-[#E5D3AF]/60">
-                    @foreach ($followUps as $fu)
-                        <tr>
-                            <td class="py-3.5 font-semibold text-[#2A1E1B] text-xs">
-                                <a href="{{ route('stories.show', $fu->story_id) }}" class="hover:text-[#790D16] hover:underline">
-                                    {{ $fu->story?->title ?? '-' }}
-                                </a>
-                            </td>
-                            <td class="py-3.5 text-xs text-[#6F635B]">{{ $fu->counselor?->user?->name ?? '-' }}</td>
-                            <td class="py-3.5 text-xs text-[#2A1E1B]">{{ $fu->action_taken }}</td>
-                            <td class="py-3.5 text-xs text-[#6F635B]">{{ $fu->follow_up_date?->format('d M Y H:i') }}</td>
-                            <td class="py-3.5">
-                                <span class="px-2.5 py-1 rounded-full text-xs font-semibold bg-[#AEC4D4]/50">{{ strtoupper($fu->status) }}</span>
-                            </td>
-                            @if (auth()->user()->isCounselor())
-                                <td class="py-3.5 text-right">
-                                    @if ($fu->status === 'scheduled')
-                                        <form method="POST" action="{{ route('follow-ups.complete', $fu) }}">
-                                            @csrf @method('PATCH')
-                                            <button type="submit" class="px-3 py-1 rounded-lg bg-[#790D16] text-white text-xs font-semibold cursor-pointer">Selesaikan</button>
-                                        </form>
-                                    @else
-                                        <span class="text-xs text-[#6F635B]">—</span>
-                                    @endif
-                                </td>
-                            @endif
-                        </tr>
-                    @endforeach
-                </tbody>
-            </table>
-        </div>
-        <div class="mt-5">{{ $followUps->links() }}</div>
-    @endif
+    <div class="overflow-x-auto">
+        <table id="followups-table" class="w-full text-sm text-left">
+            <thead>
+                <tr>
+                    <th>Judul Aduan</th>
+                    <th>Konselor</th>
+                    <th>Tindakan</th>
+                    <th>Tanggal</th>
+                    <th>Status</th>
+                    @if (auth()->user()->isCounselor())
+                        <th class="text-right">Aksi</th>
+                    @endif
+                </tr>
+            </thead>
+        </table>
+    </div>
 </div>
 @endsection
+
+@push('scripts')
+<script>
+$(function () {
+    const isCounselor = @json(auth()->user()->isCounselor());
+    const columns = [
+        { data: 'story_title', name: 'story_title' },
+        { data: 'counselor_name', name: 'counselor_name', orderable: false, searchable: false },
+        { data: 'action_taken_text', name: 'action_taken_text' },
+        { data: 'follow_up_date_fmt', name: 'follow_up_date' },
+        { data: 'status_badge', name: 'status', orderable: false, searchable: false },
+    ];
+    if (isCounselor) {
+        columns.push({ data: 'action', name: 'action', orderable: false, searchable: false, className: 'text-right' });
+    }
+
+    const table = $('#followups-table').DataTable({
+        processing: true,
+        serverSide: true,
+        ajax: {
+            url: @json(route('follow-ups.index')),
+            data: function (d) { d.status = $('#filter-status').val(); }
+        },
+        columns: columns,
+        order: [[3, 'desc']],
+        language: {
+            search: 'Cari:',
+            lengthMenu: 'Tampilkan _MENU_',
+            info: 'Menampilkan _START_–_END_ dari _TOTAL_ data',
+            infoEmpty: 'Belum ada riwayat tindak lanjut aduan',
+            emptyTable: 'Belum ada riwayat tindak lanjut aduan',
+            zeroRecords: 'Tidak ada data yang cocok',
+            paginate: { previous: '‹', next: '›' }
+        }
+    });
+
+    $('#filter-status').on('change', () => table.ajax.reload());
+    $('#btn-reset-filter').on('click', () => { $('#filter-status').val(''); table.ajax.reload(); });
+});
+</script>
+@endpush
